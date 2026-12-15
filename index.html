@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ahmed Faarah</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <form class="calc" id="calc" method="post" action="calculate.php">
+        <div class="display">
+            <div class="expr" id="expr">Hey! Let's do some math 🌿</div>
+            <div class="big" id="big">0</div>
+        </div>
+
+        <!-- Two input fields for the numbers -->
+        <div class="inputs">
+            <input type="text" inputmode="decimal" id="num1" name="num1" placeholder="1st number" autocomplete="off">
+            <input type="text" inputmode="decimal" id="num2" name="num2" placeholder="2nd number" autocomplete="off">
+        </div>
+
+        <input type="hidden" name="operation" id="operation" value="add">
+
+        <div class="keys">
+            <button type="button" class="fn" data-act="percent">%</button>
+            <button type="button" class="fn span2" data-act="clear">C</button>
+            <button type="button" class="fn" data-act="back">⌫</button>
+
+            <button type="button" class="fn" data-act="inv">¹⁄ₓ</button>
+            <button type="button" class="fn" data-act="sq">x²</button>
+            <button type="button" class="fn" data-act="sqrt">²√x</button>
+            <button type="button" class="op" data-op="divide">÷</button>
+
+            <button type="button" data-d="7">7</button>
+            <button type="button" data-d="8">8</button>
+            <button type="button" data-d="9">9</button>
+            <button type="button" class="op" data-op="multiply">×</button>
+
+            <button type="button" data-d="4">4</button>
+            <button type="button" data-d="5">5</button>
+            <button type="button" data-d="6">6</button>
+            <button type="button" class="op" data-op="subtract">−</button>
+
+            <button type="button" data-d="1">1</button>
+            <button type="button" data-d="2">2</button>
+            <button type="button" data-d="3">3</button>
+            <button type="button" class="op" data-op="add">+</button>
+
+            <button type="button" data-act="neg">+/−</button>
+            <button type="button" data-d="0">0</button>
+            <button type="button" data-d=".">.</button>
+            <button type="submit" class="eq">=</button>
+        </div>
+    </form>
+
+    <script>
+        const form = document.getElementById("calc");
+        const n1 = document.getElementById("num1");
+        const n2 = document.getElementById("num2");
+        const opInput = document.getElementById("operation");
+        const bigEl = document.getElementById("big");
+        const exprEl = document.getElementById("expr");
+        let active = n1;
+
+        function setActive(el) {
+            active = el;
+            n1.classList.toggle("active", el === n1);
+            n2.classList.toggle("active", el === n2);
+        }
+        function markOp() {
+            document.querySelectorAll(".op").forEach(b =>
+                b.classList.toggle("sel", b.dataset.op === opInput.value));
+        }
+        function show(big, expr, isError) {
+            bigEl.textContent = big;
+            bigEl.classList.toggle("err", !!isError);
+            exprEl.textContent = expr;
+        }
+
+        n1.addEventListener("focus", () => setActive(n1));
+        n2.addEventListener("focus", () => setActive(n2));
+
+        // Send the numbers to calculate.php (PHP does the maths) and show the answer here
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            try {
+                const res = await fetch("calculate.php", { method: "POST", body: new FormData(form) });
+                const data = await res.json();
+                if (data.ok) show(data.result, data.expression + " = 🎉", false);
+                else show(data.error, "Try again!", true);
+            } catch (err) {
+                show("Can't reach the PHP server 😕", "Open via http://localhost/", true);
+            }
+        });
+
+        document.querySelectorAll(".keys button").forEach(btn => {
+            btn.addEventListener("mousedown", e => e.preventDefault());
+            btn.addEventListener("click", () => {
+                const d = btn.dataset.d, act = btn.dataset.act, op = btn.dataset.op;
+
+                if (d !== undefined) {
+                    if (d === "." && active.value.includes(".")) return;
+                    active.value += (d === "." && active.value === "") ? "0." : d;
+                } else if (op) {
+                    opInput.value = op;
+                    markOp();
+                    setActive(n2);
+                } else if (act === "clear") {
+                    n1.value = ""; n2.value = "";
+                    show("0", "Fresh start! 🌿", false);
+                    setActive(n1);
+                } else if (act === "back") {
+                    active.value = active.value.slice(0, -1);
+                } else if (act === "neg") {
+                    if (active.value !== "") {
+                        active.value = active.value.startsWith("-")
+                            ? active.value.slice(1) : "-" + active.value;
+                    }
+                } else if (["percent", "inv", "sq", "sqrt"].includes(act)) {
+                    const v = parseFloat(active.value);
+                    if (isNaN(v)) return;
+                    let r;
+                    if (act === "percent") r = v / 100;
+                    if (act === "sq") r = v * v;
+                    if (act === "sqrt") {
+                        if (v < 0) return show("No square root of negatives 🙈", "Try again!", true);
+                        r = Math.sqrt(v);
+                    }
+                    if (act === "inv") {
+                        if (v === 0) return show("Can't divide by zero 🙈", "Try again!", true);
+                        r = 1 / v;
+                    }
+                    active.value = String(parseFloat(r.toFixed(10)));
+                }
+            });
+        });
+
+        markOp();
+        setActive(n1);
+    </script>
+</body>
+</html>
